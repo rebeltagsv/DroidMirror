@@ -105,6 +105,17 @@ final class ScrcpyProtocolTests: XCTestCase {
         XCTAssertTrue(buffer.isEmpty)
     }
 
+    func testConsumeDeviceMessagesAfterNonZeroStartIndex() throws {
+        // Simulates real-world socket buffer where ackClipboard (9 bytes) precedes clipboard and uhidOutput.
+        var buffer = Data([1, 0, 0, 0, 0, 0, 0, 0, 1])
+            + Data([0, 0, 0, 0, 5]) + Data("hello".utf8)
+            + Data([2, 0, 3, 0, 2, 0xAA, 0xBB])
+        XCTAssertEqual(try ScrcpyDeviceMessage.consume(from: &buffer), .ackClipboard(sequence: 1))
+        XCTAssertEqual(try ScrcpyDeviceMessage.consume(from: &buffer), .clipboard("hello"))
+        XCTAssertEqual(try ScrcpyDeviceMessage.consume(from: &buffer), .uhidOutput(id: 3, data: Data([0xAA, 0xBB])))
+        XCTAssertTrue(buffer.isEmpty)
+    }
+
     func testAnnexBParserExtractsNALsAndAVCC() {
         let sample = Data([
             0x00, 0x00, 0x00, 0x01, 0x67, 0x42, 0x80, 0x1F, // SPS

@@ -218,20 +218,20 @@ public enum ScrcpyDeviceMessage: Equatable, Sendable {
         case .clipboard:
             guard buffer.count >= 5 else { return nil }
             let len = Int(readUInt32BE([UInt8](buffer.prefix(5)), offset: 1))
-            guard len <= ScrcpyProtocol.clipboardTextMaxLength + 16 else {
+            guard len >= 0, len <= ScrcpyProtocol.clipboardTextMaxLength + 16 else {
                 throw ScrcpyProtocolError.invalidPayloadLength(len)
             }
             let total = 5 + len
             guard buffer.count >= total else { return nil }
-            let payload = buffer.subdata(in: 5..<total)
-            buffer.removeFirst(total)
+            let payload = Data(buffer.dropFirst(5).prefix(len))
+            buffer = Data(buffer.dropFirst(total))
             let text = String(data: payload, encoding: .utf8) ?? ""
             return .clipboard(text)
 
         case .ackClipboard:
             guard buffer.count >= 9 else { return nil }
             let seq = readUInt64BE([UInt8](buffer.prefix(9)), offset: 1)
-            buffer.removeFirst(9)
+            buffer = Data(buffer.dropFirst(9))
             return .ackClipboard(sequence: seq)
 
         case .uhidOutput:
@@ -241,8 +241,8 @@ public enum ScrcpyDeviceMessage: Equatable, Sendable {
             let size = Int(readUInt16BE(head, offset: 3))
             let total = 5 + size
             guard buffer.count >= total else { return nil }
-            let payload = buffer.subdata(in: 5..<total)
-            buffer.removeFirst(total)
+            let payload = Data(buffer.dropFirst(5).prefix(size))
+            buffer = Data(buffer.dropFirst(total))
             return .uhidOutput(id: id, data: payload)
         }
     }
